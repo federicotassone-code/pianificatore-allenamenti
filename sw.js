@@ -6,7 +6,7 @@
   - I dati (foglio Google) non passano di qui: li gestisce l'app.
   Quando cambi icone o caratteri, aumenta VERSION.
 */
-const VERSION = '2.8.0';
+const VERSION = '3.0.0';
 const CACHE = 'pianificatore-' + VERSION;
 const CORE = [
   './',

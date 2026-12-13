@@ -235,17 +235,22 @@ body.dragging{-webkit-user-select:none;user-select:none}
 <script>
 {
 const KEY='pianificatore-allenamenti-2',KEY_OLD='pianificatore-allenamenti-1',KEY_UI='pianificatore-allenamenti-ui-2';
-const APP_VERSION='2.8.0';
+const APP_VERSION='3.0.0';
 const CFG=window.GA_CONFIG||{};
 const API=String(CFG.apiUrl||'').trim();
 const REMOTE=!!API;
-const KEY_CODE='pianificatore-codice',KEY_CACHE='pianificatore-cache';
+const KEY_CODE='pianificatore-codice',KEY_CACHE='pianificatore-cache-3';
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 /* il link di invito porta il codice squadra: #codice=XXXX */
 (()=>{const m=location.hash.match(/codice=([^&]+)/);if(!m)return;try{localStorage.setItem(KEY_CODE,decodeURIComponent(m[1]).trim().toUpperCase())}catch(e){}try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}})();
+let TEAM={nome:'',pub:'local'};
+const isMine=x=>!!x&&!!x.by&&x.by===TEAM.pub;
+const ownTxt=x=>!x||!x.by?'':isMine(x)?'della tua squadra':'di un\'altra squadra';
+const casuale=n=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<n;i++)s+=A[Math.floor(Math.random()*A.length)];return s};
 const teamCode=()=>{try{return localStorage.getItem(KEY_CODE)||''}catch(e){return''}};
-const CATS=[['fac','Corsa facile','#2f9a52'],['lungo','Lungo','#1b6e3c'],['med','Medio, progressivo e fartlek','#c49400'],['sog','Soglia','#a16207'],['vo2','Ripetute','#b0306b'],['rg','Ritmo gara','#8b3fb0'],['rvm','Resistenza alla velocità – mezzofondo','#e8761a'],['rvv','Resistenza alla velocità – velocisti','#c2410c'],['latt','Lattacidi','#8e1b1b'],['vel','Velocità','#d6332a'],['sal','Salite','#7d8c1f'],['tec','Tecnica di corsa','#5c6bc0'],['for','Potenziamento e pesi','#1f63c6'],['plio','Pliometria e balzi','#14a0b4'],['osta','Ostacoli','#795548'],['salti','Salti','#e35d9a'],['lanci','Lanci','#5a6b7a'],['test','Test','#37474f'],['alt','Allenamento alternativo','#00897b'],['mob','Mobilità, core e prevenzione','#9aa0a6'],['gara','Gara','var(--ink)'],['rip','Riposo','#c8c8c8']].map(([k,l,c])=>({k,l,c}));
-const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
+let CATS=[['fac','Corsa facile','#2f9a52'],['lungo','Lungo','#1b6e3c'],['med','Medio, progressivo e fartlek','#c49400'],['sog','Soglia','#a16207'],['vo2','Ripetute','#b0306b'],['rg','Ritmo gara','#8b3fb0'],['rvm','Resistenza alla velocità – mezzofondo','#e8761a'],['rvv','Resistenza alla velocità – velocisti','#c2410c'],['latt','Lattacidi','#8e1b1b'],['vel','Velocità','#d6332a'],['sal','Salite','#7d8c1f'],['tec','Tecnica di corsa','#5c6bc0'],['for','Potenziamento e pesi','#1f63c6'],['plio','Pliometria e balzi','#14a0b4'],['osta','Ostacoli','#795548'],['salti','Salti','#e35d9a'],['lanci','Lanci','#5a6b7a'],['test','Test','#37474f'],['alt','Allenamento alternativo','#00897b'],['mob','Mobilità, core e prevenzione','#9aa0a6'],['gara','Gara','var(--ink)'],['rip','Riposo','#c8c8c8']].map(([k,l,c])=>({k,l,c}));
+let CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));const BASECATS=CATS.slice();
+function refreshCats(){const cu=((D&&D.cats)||[]).filter(c=>c&&c.k&&c.l).map(c=>({k:c.k,l:c.l,c:c.c||'#5a6b7a',by:c.by,custom:true}));CATS=[...BASECATS.slice(0,-2),...cu,...BASECATS.slice(-2)];CAT=Object.fromEntries(CATS.map(c=>[c.k,c]))}
 const INT=[null,['Facile','#2f9a52',3],['Media','#c49400',5],['Dura','#e8761a',7.5],['Molto dura','#c62f22',9]];
 const TYPES=[['mezzo','Mezzofondo',''],['fondo','Fondo',''],['velo','Velocità',''],['multi','Prove multiple',''],['amatori','Altro','']];
 const TY=Object.fromEntries(TYPES.map(t=>[t[0],t]));
@@ -272,6 +277,7 @@ const SY=pd(SEASON).getFullYear();
 const WEEKS=[...Array(52)].map((_,i)=>addD(SEASON,7*i));
 const daysTxt=a=>a.length===7?'tutti i giorni':a.map(i=>GGs[i]).join(', ');
 
+let LVER=0,LIBSYNC='';
 let D=null,UI=null,VER=0,pending=[],inflight=false,needRender=false;
 const G=id=>D.groups.find(g=>g.id===id);
 const Wk=id=>D.workouts.find(w=>w.id===id);
@@ -284,7 +290,7 @@ function catFix(d){if(!d||d.cv===1)return d;const LIGHT=/elastic|prevenzione|cor
 const load=e=>(+e.dur||0)*(INT[+e.i||1]?.[2]||0);
 const isForza=e=>e.c==='for'||e.c==='plio';
 const isHard=e=>(+e.i||0)>=3&&!['for','plio','mob','rip','alt'].includes(e.c);
-const resolve=it=>{if(it.w){const w=Wk(it.w);if(w)return{t:w.n,c:w.c,x:w.x||'',dur:w.dur,i:w.i,d:w.d,w:w.id}}return{t:it.t||'',c:it.c||'fac',x:it.x||'',dur:+it.dur||0,i:+it.i||1,d:it.d||''}};
+const resolve=it=>{if(it.w){const w=Wk(it.w);if(w)return{t:w.n,c:w.c,x:w.x||'',dur:w.dur,i:w.i,d:w.d,w:w.id}}return{t:it.t||(it.w?'(allenamento tolto dalla libreria)':''),c:it.c||'fac',x:it.x||'',dur:+it.dur||0,i:+it.i||1,d:it.d||''}};
 const inWeek=(e,w)=>e.date>=w&&e.date<=addD(w,6);
 const faseOf=(g,w)=>D.plan[g+'|'+w]||'';
 const intTxt=i=>INT[+i||1][0];
@@ -510,16 +516,21 @@ function migrate(d){if(!d)return d;if(!Array.isArray(d.goals))d.goals=[];
 function save(){let ok=true;try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){ok=false}document.getElementById('savewarn').hidden=ok}
 function saveUI(){try{localStorage.setItem(KEY_UI,JSON.stringify(UI))}catch(e){}}
 class CodeError extends Error{}
-async function call(fn,data,ver){
+async function call(fn,extra){
   const code=teamCode();let r;
-  if(fn==='saveState'||fn==='feedback')r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,code,data,ver})});
+  if(extra)r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,code,...extra})});
   else r=await fetch(API+(API.includes('?')?'&':'?')+'fn='+encodeURIComponent(fn)+'&code='+encodeURIComponent(code)+'&_='+Date.now(),{cache:'no-store'});
   if(!r.ok)throw new Error('HTTP '+r.status);
   const j=await r.json();
   if(j&&j.error==='code')throw new CodeError('codice');
   if(j&&j.error)throw new Error(j.error);
   return j.result}
-function saveCache(dirty){if(!REMOTE)return;try{localStorage.setItem(KEY_CACHE,JSON.stringify({code:teamCode(),ver:VER,dirty:!!dirty,data:D}))}catch(e){}}
+const LIBK=['workouts','templates','cats','libv','cv'];
+const libOf=d=>{const o={};LIBK.forEach(k=>{if(d&&d[k]!==undefined)o[k]=d[k]});return o};
+const teamOf=d=>{const o={};for(const k in d)if(!LIBK.includes(k))o[k]=d[k];return o};
+/* dati della squadra + libreria comune -> un solo oggetto D per l'app */
+function fromState(st){const lib=st.lib||libOf(seedBase());const team=st.data||{v:2,groups:[],entries:[],goals:[],plan:{}};const d=migrate(Object.assign({},team,lib));if(!Array.isArray(d.cats))d.cats=[];return d}
+function saveCache(dirty){if(!REMOTE)return;try{localStorage.setItem(KEY_CACHE,JSON.stringify({code:teamCode(),team:TEAM,ver:VER,lver:LVER,libsync:LIBSYNC,dirty:!!dirty,data:D}))}catch(e){}}
 function readCache(){try{const c=JSON.parse(localStorage.getItem(KEY_CACHE)||'null');return c&&c.data&&c.code===teamCode()?c:null}catch(e){return null}}
 function setStatus(s){const el=document.getElementById('status');if(el)el.textContent={ok:'Tutto salvato ✓',saving:'Salvataggio…',err:'Non salvato: nessuna connessione, riprovo tra poco',load:'Caricamento…',off:"Senza connessione: vedi l'ultima copia salvata sul telefono"}[s]}
 /* ogni modifica è una funzione: se nel frattempo qualcun altro ha salvato, si riparte dai suoi dati e si rifà la modifica sopra */
@@ -530,15 +541,19 @@ function mut(fn){
 function flush(){
   if(!REMOTE||inflight||!pending.length)return;
   inflight=true;const batch=pending;pending=[];
-  call('saveState',JSON.stringify(D),VER).then(r=>{
+  const team=JSON.stringify(teamOf(D)),lib=JSON.stringify(libOf(D)),withLib=lib!==LIBSYNC;
+  call('saveState',withLib?{data:team,ver:VER,lib,lver:LVER}:{data:team,ver:VER}).then(r=>{
     inflight=false;
-    if(r&&r.ok){VER=r.ver;saveCache(pending.length>0);if(!pending.length)setStatus('ok')}
-    else if(r&&r.state){const st=JSON.parse(r.state);D=migrate(st.data)||seedBase();VER=st.ver;pending=batch.concat(pending);pending.forEach(f=>{try{f()}catch(e){}});saveCache(true);safeRender()}
+    if(r&&r.ok){VER=r.ver;LVER=r.lver;
+      if(r.lib){Object.assign(D,JSON.parse(r.lib));if(!Array.isArray(D.cats))D.cats=[];pending.forEach(f=>{try{f()}catch(e){}});safeRender()}
+      if(withLib||r.lib)LIBSYNC=r.lib?JSON.stringify(libOf(JSON.parse(r.lib))):lib;
+      saveCache(pending.length>0);if(!pending.length)setStatus('ok')}
+    else if(r&&r.state){const st=JSON.parse(r.state);TEAM=st.team||TEAM;D=fromState(st);VER=st.ver;LVER=st.lver;LIBSYNC=st.lib?JSON.stringify(libOf(D)):'';pending=batch.concat(pending);pending.forEach(f=>{try{f()}catch(e){}});saveCache(true);safeRender()}
     flush()
   },e=>{inflight=false;pending=batch.concat(pending);if(e instanceof CodeError){showGate(true);return}setStatus('err');setTimeout(flush,8000)})}
 function poll(){
   if(!REMOTE||document.hidden||inflight||pending.length)return;
-  call('getVersion').then(v=>{if(Number(v)>VER&&!inflight&&!pending.length)return call('getState').then(s=>{if(inflight||pending.length)return;const st=JSON.parse(s);if(st.ver>VER&&st.data){D=migrate(st.data);VER=st.ver;saveCache(false);setStatus('ok');safeRender()}})}).catch(()=>{})}
+  call('getVersion').then(v=>{if(v&&(Number(v.v)>VER||Number(v.l)>LVER)&&!inflight&&!pending.length)return call('getState').then(s=>{if(inflight||pending.length)return;const st=JSON.parse(s);if(st.ver>=VER&&st.lver>=LVER&&(st.ver>VER||st.lver>LVER)){TEAM=st.team||TEAM;D=fromState(st);VER=st.ver;LVER=st.lver;LIBSYNC=st.lib?JSON.stringify(libOf(D)):'';saveCache(false);setStatus('ok');safeRender()}})}).catch(()=>{})}
 function safeRender(){const a=document.activeElement;if(dragId||td||!modal.hidden||(a&&main.contains(a)&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName))){needRender=true;return}render()}
 function setUI(o){Object.assign(UI,o);saveUI();render()}
 
@@ -607,7 +622,7 @@ function groupBand(gr){return `<div class="gband" style="--gc:${gr.color}"><div>
 function weekBlock(gr,w){
   const g=gr.id,gls=goalsOf(g),f=faseOf(g,w);
   const dcols=[0,1,2,3,4,5,6].map(i=>{const d=addD(w,i);const es=D.entries.filter(e=>e.g===g&&e.date===d);
-    return `<div class="day${d===TODAY?' today':''}" data-drop="${d}"><div class="dh"><b>${GGs[i]} <small>${pd(d).getDate()} ${MMs[pd(d).getMonth()]}</small></b><button class="dadd noprint" data-act="add" data-date="${d}" aria-label="Aggiungi allenamento ${GG[i]} ${pd(d).getDate()}" title="Aggiungi allenamento">+</button></div>${gls.filter(o=>o.date===d).map(o=>`<button class="gday" data-act="goal" data-id="${o.id}">Obiettivo: ${esc(o.n)}</button>`).join('')}${es.map(chip).join('')}</div>`}).join('');
+    return `<div class="day${d===TODAY?' today':''}" data-drop="${d}"><div class="dh"><b>${GGs[i]} <small>${pd(d).getDate()} ${MMs[pd(d).getMonth()]}</small></b><button class="dadd noprint" data-act="add" data-date="${d}" aria-label="Aggiungi allenamento ${GG[i]} ${pd(d).getDate()}" title="Aggiungi allenamento">+</button></div>${gls.filter(o=>o.date===d).map(o=>`<button class="gday" data-act="goal" data-id="${o.id}">Obiettivo: ${esc(o.n)}${o.ev?' · '+esc(o.ev):''}${o.ob?' · '+esc(o.ob):''}</button>`).join('')}${es.map(chip).join('')}</div>`}).join('');
   return `<section class="wk${w===CUR?' now':''}${f?' ph':''}" id="wk-${w}"${f?` style="--pc:${PCOL[f]}"`:''}><div class="wkh"><h2>${rangeLbl(w)}</h2>${phaseSelect(w,f)}${w===CUR?'<span class="badge" style="background:var(--tar)">Questa settimana</span>':''}<div class="acts noprint"><button class="btn small" data-act="tpl" data-w="${w}">Usa settimana tipo…</button><button class="btn small" data-act="copyPrev" data-w="${w}">Copia la precedente</button><button class="btn small" data-act="saveTpl" data-w="${w}">Salva come tipo…</button><button class="btn small" data-act="clear" data-w="${w}">Svuota</button></div></div><div class="days">${dcols}</div></section>`}
 function goalBar(g){
   const gs=goalsOf(g).filter(x=>monday(x.date)>=CUR);
@@ -615,29 +630,34 @@ function goalBar(g){
   const x=gs[0],c=goalCtx(g,monday(x.date)),left=wkDiff(CUR,c.gw),from=c.start>CUR?c.start:CUR,ws=[];for(let w=from;w<=c.gw;w=addD(w,7))ws.push(w);
   const cnt={};const sq=ws.map(w=>{const sf=suggest(c.N,wkDiff(w,c.gw)),cf=faseOf(g,w);cnt[sf]=(cnt[sf]||0)+1;return `<button class="sq${w===CUR?' cur':''}${cf&&cf!==sf?' diff':''}" data-act="jump" data-w="${w}" style="background:${PCOL[sf]}" title="${rangeLbl(w)}: consigliata ${sf}${cf&&cf!==sf?' · impostata '+cf:''}" aria-label="${rangeLbl(w)}, fase consigliata ${sf}">${pd(w).getDate()}</button>`}).join('');
   const dd=pd(x.date);
-  return `<div class="goalbar noprint"><div>Obiettivo: <b>${esc(x.n)}</b> · ${GG[wday(x.date)].toLowerCase()} ${dd.getDate()} ${MM[dd.getMonth()]} · ${left===0?'<b>è questa settimana</b>':`mancano <b>${left} ${left===1?'settimana':'settimane'}</b>`}${gs.length>1?`<span class="muted"> · poi: ${gs.slice(1).map(o=>esc(o.n)+' ('+pd(o.date).getDate()+' '+MMs[pd(o.date).getMonth()]+')').join(', ')}</span>`:''}</div><div class="strip" role="group" aria-label="Settimane fino all'obiettivo">${sq}</div><div class="gfoot"><span class="legend">${PH.filter(p=>cnt[p]).map(p=>`<span><span class="dot" style="background:${PCOL[p]}"></span>${p} ${cnt[p]}</span>`).join('')}<span class="muted">tratteggio = fase diversa da quella consigliata</span></span><span class="row"><button class="btn small pri" data-act="useAll">Usa le fasi consigliate</button><button class="btn small" data-act="goal" data-id="${x.id}">Modifica</button><button class="btn small" data-act="goal">+ Altro obiettivo</button></span></div></div>`}
+  return `<div class="goalbar noprint"><div>Obiettivo: <b>${esc(x.n)}</b>${x.ev?' · '+esc(x.ev):''}${x.ob?' · obiettivo <b>'+esc(x.ob)+'</b>':''} · ${GG[wday(x.date)].toLowerCase()} ${dd.getDate()} ${MM[dd.getMonth()]} · ${left===0?'<b>è questa settimana</b>':`mancano <b>${left} ${left===1?'settimana':'settimane'}</b>`}${gs.length>1?`<span class="muted"> · poi: ${gs.slice(1).map(o=>esc(o.n)+' ('+pd(o.date).getDate()+' '+MMs[pd(o.date).getMonth()]+')').join(', ')}</span>`:''}</div><div class="muted" style="font-size:15px">Struttura consigliata fino alla gara (solo il tipo di ogni settimana):</div><div class="strip" role="group" aria-label="Settimane fino all'obiettivo">${sq}</div><div class="gfoot"><span class="legend">${PH.filter(p=>cnt[p]).map(p=>`<span><span class="dot" style="background:${PCOL[p]}"></span>${p} ${cnt[p]}</span>`).join('')}<span class="muted">tratteggio = fase diversa da quella consigliata</span></span><span class="row"><button class="btn small pri" data-act="useAll">Usa questa struttura</button><button class="btn small" data-act="goal" data-id="${x.id}">Modifica</button><button class="btn small" data-act="goal">+ Altro obiettivo</button></span></div></div>`}
 function nWeeks(g){const gl=goalsOf(g).find(x=>monday(x.date)>=UI.w);return gl?Math.min(60,Math.max(3,wkDiff(UI.w,monday(gl.date))+2)):3}
 function vWeeks(){
   const gr=G(UI.g);if(!gr)return `${groupChips()}<div class="empty" style="margin-top:16px"><h2 style="margin-bottom:6px">Nessun gruppo</h2><p>Per iniziare crea il primo gruppo.</p><button class="btn pri" data-act="editG">+ Crea il primo gruppo</button></div>`;
   const ws=[0,1,2].map(i=>addD(UI.w,7*i));
   return `<div class="grow">${groupChips()}<button class="btn small noprint" data-act="editG" data-id="${gr.id}">Modifica</button></div><div class="toolbar noprint"><button class="arrow" data-act="wk" data-n="-1" aria-label="Settimana precedente">‹</button><button class="btn small" data-act="wk" data-n="0">Oggi</button><button class="arrow" data-act="wk" data-n="1" aria-label="Settimana successiva">›</button><span class="sp"></span><button class="btn small" data-act="pdf">Crea PDF</button><button class="btn small" data-act="more">Altro…</button></div>${goalBar(gr.id)}${ws.map(w=>weekBlock(gr,w)).join('')}`}
 function vLib(){
-  const gr=G(UI.g);
-  let h=`<h1>Libreria</h1><div class="toolbar"><span class="seg"><button data-act="lt" data-t="w" aria-pressed="${UI.lt!=='t'}">Allenamenti</button><button data-act="lt" data-t="t" aria-pressed="${UI.lt==='t'}">Settimane tipo</button></span>`;
-  if(UI.lt!=='t'){
+  const lt=['w','t','c'].includes(UI.lt)?UI.lt:'w';
+  let h=`<h1>Libreria</h1><p class="note" style="margin-top:-6px">La libreria è in comune tra tutte le squadre: puoi aggiungere quello che vuoi e cambiare ciò che ha creato la tua squadra; il resto si può duplicare.</p><div class="toolbar"><span class="seg"><button data-act="lt" data-t="w" aria-pressed="${lt==='w'}">Allenamenti</button><button data-act="lt" data-t="t" aria-pressed="${lt==='t'}">Settimane tipo</button><button data-act="lt" data-t="c" aria-pressed="${lt==='c'}">Tipi</button></span>`;
+  if(lt==='w'){
     const q=(UI.lq||'').toLowerCase();
     const list=D.workouts.filter(w=>(!UI.lc||w.c===UI.lc)&&(!q||(w.n+' '+w.d).toLowerCase().includes(q)));
-    const card=w=>{const k=CAT[w.c]||CAT.fac;return `<button class="lw" data-act="editW" data-id="${w.id}" style="--c:${k.c}"><b>${esc(w.n)}</b><span class="m">${fmtDur(w.dur)}</span>${w.d?`<span class="d">${esc(w.d)}</span>`:''}</button>`};
-    h+=`<button class="btn pri" data-act="editW">+ Nuovo allenamento</button><select data-chg="lc" aria-label="Tipo di allenamento" style="width:auto"><option value="">Tutti i tipi</option>${CATS.filter(c=>c.k!=='rip').map(c=>`<option value="${c.k}"${UI.lc===c.k?' selected':''}>${c.l}</option>`).join('')}</select><input type="search" data-chg="lq" value="${esc(UI.lq||'')}" placeholder="Cerca" aria-label="Cerca allenamento" style="width:14em"></div>`;
-    h+=byCat(list).map(([c,ws])=>`<h2 class="libh"><span class="dot" style="background:${c.c};width:16px;height:16px"></span>${c.l} <span class="muted" style="font-size:18px">${ws.length}</span></h2><div class="lib">${ws.map(card).join('')}</div>`).join('')||'<div class="empty">Nessun allenamento trovato.</div>';
+    const card=w=>{const k=CAT[w.c]||CAT.fac;return `<button class="lw" data-act="editW" data-id="${w.id}" style="--c:${k.c}"><b>${esc(w.n)}</b><span class="m">${[fmtDur(w.dur),ownTxt(w)].filter(Boolean).join(' · ')}</span>${w.d?`<span class="d">${esc(w.d)}</span>`:''}</button>`};
+    h+=`<button class="btn pri" data-act="editW">+ Nuovo allenamento</button><select data-chg="lc" aria-label="Tipo di allenamento" style="width:auto"><option value="">Tutti i tipi</option>${CATS.filter(c=>c.k!=='rip').map(c=>`<option value="${c.k}"${UI.lc===c.k?' selected':''}>${esc(c.l)}</option>`).join('')}</select><input type="search" data-chg="lq" value="${esc(UI.lq||'')}" placeholder="Cerca" aria-label="Cerca allenamento" style="width:14em"></div>`;
+    h+=byCat(list).map(([c,ws])=>`<h2 class="libh"><span class="dot" style="background:${c.c};width:16px;height:16px"></span>${esc(c.l)} <span class="muted" style="font-size:18px">${ws.length}</span></h2><div class="lib">${ws.map(card).join('')}</div>`).join('')||'<div class="empty">Nessun allenamento trovato.</div>';
+  }else if(lt==='t'){
+    const byN=(a,b)=>a.n.localeCompare(b.n,'it'),q=(UI.tq||'').toLowerCase();
+    const okT=t=>(!UI.tf||t.f===UI.tf)&&(!UI.tg||t.g===UI.tg)&&(!q||(t.n+' '+t.days.flat().map(it=>resolve(it).t).join(' ')).toLowerCase().includes(q));
+    h+=`<button class="btn pri" data-act="editT">+ Nuova settimana tipo</button><select data-chg="tf" aria-label="Tipo di settimana" style="width:auto"><option value="">Tutti i tipi di settimana</option>${PH.map(p=>`<option${UI.tf===p?' selected':''}>${p}</option>`).join('')}</select><select data-chg="tg" aria-label="Specialità" style="width:auto"><option value="">Tutte le specialità</option>${TYPES.map(t=>`<option value="${t[0]}"${UI.tg===t[0]?' selected':''}>${t[1]}</option>`).join('')}</select><input type="search" data-chg="tq" value="${esc(UI.tq||'')}" placeholder="Cerca" aria-label="Cerca settimana tipo" style="width:14em"></div>`;
+    const blocks=PH.map(f=>{const ts=D.templates.filter(t=>t.f===f&&okT(t)).sort(byN);return ts.length?`<h2 class="libh"><span class="dot" style="background:${PCOL[f]};width:16px;height:16px"></span>${f} <span class="muted" style="font-size:18px">${ts.length}</span></h2><div class="lib" style="grid-template-columns:repeat(auto-fill,minmax(330px,1fr))">${ts.map(t=>`<div class="card" style="border-left:8px solid ${PCOL[t.f]||'#8d939b'}"><span class="n">${esc(t.n)}</span>${ownTxt(t)?`<span class="muted" style="font-size:14px;display:block">${ownTxt(t)}</span>`:''}<ul class="tdays">${t.days.map((items,i)=>`<li><b>${GGs[i]}</b><span>${items.map(it=>esc(resolve(it).t)).join(' + ')||'—'}</span></li>`).join('')}</ul><div class="row" style="margin-top:10px">${isMine(t)?`<button class="btn small" data-act="editT" data-id="${t.id}">Modifica</button>`:''}<button class="btn small" data-act="dupT" data-id="${t.id}">Duplica</button></div></div>`).join('')}</div>`:''}).join('');
+    h+=blocks||'<div class="empty">Nessuna settimana tipo trovata.</div>';
   }else{
-    const byN=(a,b)=>a.n.localeCompare(b.n,'it');
-    h+=`<button class="btn pri" data-act="editT">+ Nuova settimana tipo</button></div>`+PH.map(f=>{const ts=D.templates.filter(t=>t.f===f).sort(byN);return ts.length?`<h2 class="libh"><span class="dot" style="background:${PCOL[f]};width:16px;height:16px"></span>${f}</h2><div class="lib" style="grid-template-columns:repeat(auto-fill,minmax(330px,1fr))">${ts.map(t=>`<div class="card" style="border-left:8px solid ${PCOL[t.f]||'#8d939b'}"><span class="n">${esc(t.n)}</span><ul class="tdays">${t.days.map((items,i)=>`<li><b>${GGs[i]}</b><span>${items.map(it=>esc(resolve(it).t)).join(' + ')||'—'}</span></li>`).join('')}</ul><div class="row" style="margin-top:10px"><button class="btn small" data-act="editT" data-id="${t.id}">Modifica</button><button class="btn small" data-act="dupT" data-id="${t.id}">Duplica</button></div></div>`).join('')}</div>`:''}).join('');
+    h+=`<button class="btn pri" data-act="editC">+ Nuovo tipo</button></div><p class="note">I tipi raggruppano e colorano gli allenamenti. Quelli di base non si possono cambiare; quelli nuovi li può cambiare solo la squadra che li ha creati.</p><div class="lib">${CATS.filter(c=>c.k!=='rip').map(c=>{const n=D.workouts.filter(w=>w.c===c.k).length;const can=c.custom&&isMine(c);return `<button class="lw" ${can?`data-act="editC" data-id="${c.k}"`:'disabled'} style="--c:${c.c}"><b>${esc(c.l)}</b><span class="m">${c.custom?(isMine(c)?'creato dalla tua squadra':'creato da un\'altra squadra'):'tipo di base'} · ${n} ${n===1?'allenamento':'allenamenti'}</span></button>`}).join('')}</div>`;
   }
   return h}
 
 function render(){
-  needRender=false;
+  needRender=false;refreshCats();
   if(!G(UI.g))UI.g=D.groups[0]?D.groups[0].id:'';
   if(!['weeks','lib'].includes(UI.view))UI.view='weeks';
   tabsEl.innerHTML=[['weeks','Settimane'],['lib','Libreria']].map(([v,l])=>`<button data-act="view" data-v="${v}"${UI.view===v?' aria-current="page"':''}>${l}</button>`).join('');
@@ -688,14 +708,14 @@ function mEntry(o){
       change:ev=>{if(ev.target.id==='fdate'&&ev.target.value){nd=ev.target.value;mark()}},
       day:b=>{nd=b.dataset.d;sheet.querySelector('#fdate').value=nd;mark()},
       pick:b=>{const w=Wk(b.dataset.w);if(!w)return;picked=w.id;sheet.querySelector('#ft').value=w.n;sheet.querySelector('#fc').value=w.c;sheet.querySelector('#fd').value=w.d;st.dur=+w.dur||0;P.dur({dataset:{n:st.dur}});P.int({dataset:{n:w.i}});sheet.querySelector('details').open=false;const lw=sheet.querySelector('#libwrap');if(lw)lw.hidden=true},
-      save:()=>{if(!need('ft'))return;const nv=read(),tolib=sheet.querySelector('#tolib')?.checked&&!picked,libId='w'+uid(),newId=uid();closeM();mut(()=>{if(e){const y=D.entries.find(z=>z.id===e.id);if(y)Object.assign(y,nv,{date:nd})}else if(!D.entries.some(z=>z.id===newId))D.entries.push({id:newId,g,date:nd,...nv});if(tolib&&!Wk(libId))D.workouts.push({id:libId,n:nv.t,c:nv.c,x:'',g:TYPES.map(t=>t[0]),dur:nv.dur,i:nv.i,d:nv.d})})},
+      save:()=>{if(!need('ft'))return;const nv=read(),tolib=sheet.querySelector('#tolib')?.checked&&!picked,libId='w'+uid(),newId=uid();closeM();mut(()=>{if(e){const y=D.entries.find(z=>z.id===e.id);if(y)Object.assign(y,nv,{date:nd})}else if(!D.entries.some(z=>z.id===newId))D.entries.push({id:newId,g,date:nd,...nv});if(tolib&&!Wk(libId))D.workouts.push({by:TEAM.pub,id:libId,n:nv.t,c:nv.c,x:'',g:TYPES.map(t=>t[0]),dur:nv.dur,i:nv.i,d:nv.d})})},
       dup:()=>{if(!need('ft'))return;const nv=read(),newId=uid();closeM();mut(()=>{if(!D.entries.some(z=>z.id===newId))D.entries.push({id:newId,g,date:nd,...nv})})},
       del:b=>twoStep(b,()=>{closeM();mut(()=>{D.entries=D.entries.filter(x=>x.id!==e.id)})},'Tocca di nuovo per eliminare')
     }})())}
 
 function mTplApply(w){
   const g=UI.g,gr=G(g),nd=ndOf(gr),wf=faseOf(g,w),cnt=t=>t.days.filter(d=>d.length).length;
-  const ts=[...D.templates].sort((a,b)=>(a.g===gr.type?0:1)-(b.g===gr.type?0:1)||(a.f===wf?0:1)-(b.f===wf?0:1)||PH.indexOf(a.f)-PH.indexOf(b.f)||Math.abs(cnt(a)-nd)-Math.abs(cnt(b)-nd)||a.n.localeCompare(b.n,'it'));let sel=ts[0]?ts[0].id:'';
+  const ts=[...D.templates].sort((a,b)=>(a.f===wf?0:1)-(b.f===wf?0:1)||(a.g===gr.type?0:1)-(b.g===gr.type?0:1)||PH.indexOf(a.f)-PH.indexOf(b.f)||Math.abs(cnt(a)-nd)-Math.abs(cnt(b)-nd)||a.n.localeCompare(b.n,'it'));let sel=ts[0]?ts[0].id:'';
   const has=D.entries.some(e=>e.g===g&&inWeek(e,w));
   openM(`<h2>Settimana tipo</h2><p class="muted" style="margin:0 0 10px">${esc(gr.n)} · ${rangeLbl(w)}</p><div class="list">${ts.map(t=>`<button class="btn tplopt" style="--pc:${PCOL[t.f]||'#8d939b'}" data-m="sel" data-id="${t.id}" aria-pressed="${sel===t.id}"><span class="fase" style="background:var(--pc)">${esc(t.f)}</span><span style="flex:1">${esc(t.n)}</span><span class="muted" style="font-weight:400">${cnt(t)} giorni</span></button>`).join('')||'<p class="note">Nessuna settimana tipo: creala nella Libreria.</p>'}</div>${has?'<p class="note">Gli allenamenti già presenti in questa settimana verranno sostituiti.</p>':''}<div class="actions"><button class="btn pri" data-m="save">Applica</button><button class="btn" data-m="close">Annulla</button></div>`,{
     sel:b=>{sel=b.dataset.id;sheet.querySelectorAll('[data-m=sel]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.id===sel)))},
@@ -714,20 +734,20 @@ function mSaveTpl(w){
   const g=UI.g,gr=G(g),es=D.entries.filter(e=>e.g===g&&inWeek(e,w));
   if(!es.length){openM(`<h2>Settimana vuota</h2><p>Non c'è niente da salvare.</p><div class="actions"><button class="btn pri" data-m="close">Ho capito</button></div>`);return}
   openM(`<h2>Salva come settimana tipo</h2><p class="muted" style="margin:0">${esc(gr.n)} · ${rangeLbl(w)}</p><label class="f" for="tn">Nome</label><input id="tn" placeholder="Per esempio Carico novembre"><label class="f" for="tf">Fase</label><select id="tf">${PH.map(p=>`<option${p===(faseOf(g,w)||'Base')?' selected':''}>${p}</option>`).join('')}</select><div class="actions"><button class="btn pri" data-m="save">Salva</button><button class="btn" data-m="close">Annulla</button></div>`,{
-    save:()=>{if(!need('tn'))return;const n=val('tn'),f=sheet.querySelector('#tf').value;const tid='t'+uid(),days=[0,1,2,3,4,5,6].map(i=>es.filter(e=>e.date===addD(w,i)).map(e=>({t:e.t,c:e.c,x:e.x||'',dur:e.dur,i:e.i,d:e.d})));closeM();mut(()=>{if(!D.templates.some(z=>z.id===tid))D.templates.push({id:tid,n,g:gr.type,f,days})});infoM(`Salvata tra le settimane tipo del gruppo, nella Libreria.`)}})}
+    save:()=>{if(!need('tn'))return;const n=val('tn'),f=sheet.querySelector('#tf').value;const tid='t'+uid(),days=[0,1,2,3,4,5,6].map(i=>es.filter(e=>e.date===addD(w,i)).map(e=>({t:e.t,c:e.c,x:e.x||'',dur:e.dur,i:e.i,d:e.d})));closeM();mut(()=>{if(!D.templates.some(z=>z.id===tid))D.templates.push({id:tid,n,g:gr.type,f,days,by:TEAM.pub})});infoM(`Salvata tra le settimane tipo del gruppo, nella Libreria.`)}})}
 
-function mWorkout(id){
-  const w=id?Wk(id):null;const v=w||{n:'',c:'fac',dur:40,i:2,d:''};const st={i:+v.i||1,dur:+v.dur||0};const P=pickers(st);
+function mWorkout(id,from){
+  const w=id?Wk(id):null;const v=w||(from?{...from,n:from.n+' (copia)'}:{n:'',c:'fac',dur:40,i:2,d:''});const st={i:+v.i||1,dur:+v.dur||0};const P=pickers(st);
   openM(`<h2>${w?'Modifica allenamento':'Nuovo allenamento'}</h2><p class="note">Resta nella libreria. Gli allenamenti già messi in calendario non cambiano.</p><label class="f" for="wn">Nome</label><input id="wn" value="${esc(v.n)}"><label class="f" for="wc">Tipo</label><select id="wc">${CATS.filter(c=>c.k!=='rip').map(c=>`<option value="${c.k}"${v.c===c.k?' selected':''}>${c.l}</option>`).join('')}</select><label class="f">Durata</label>${durH(st.dur)}<label class="f" for="wd">Dettagli</label><textarea id="wd">${esc(v.d)}</textarea><div class="actions"><button class="btn pri" data-m="save">Salva</button>${w?'<button class="btn danger" data-m="del">Elimina</button>':''}<button class="btn" data-m="close">Annulla</button></div>`,{...P,
     input:ev=>{if(ev.target.id==='fdur')P.durInput()},
-    save:()=>{if(!need('wn'))return;const gs=w?w.g:TYPES.map(t=>t[0]);const c=sheet.querySelector('#wc').value;const nv={n:val('wn'),c,x:w&&w.c===c?w.x||'':'',dur:st.dur,i:st.i,g:gs,d:val('wd')};const nid='w'+uid();closeM();mut(()=>{if(w){const y=Wk(w.id);if(y)Object.assign(y,nv)}else if(!Wk(nid))D.workouts.push({id:nid,...nv})})},
+    save:()=>{if(!need('wn'))return;const gs=w?w.g:(from&&from.g)||TYPES.map(t=>t[0]);const c=sheet.querySelector('#wc').value;const nv={n:val('wn'),c,x:w&&w.c===c?w.x||'':'',dur:st.dur,i:st.i,g:gs,d:val('wd')};const nid='w'+uid();closeM();mut(()=>{if(w){const y=Wk(w.id);if(y)Object.assign(y,nv)}else if(!Wk(nid))D.workouts.push({id:nid,...nv,by:TEAM.pub})})},
     del:b=>twoStep(b,()=>{closeM();mut(()=>{D.templates.forEach(t=>t.days.forEach(items=>items.forEach((it,j)=>{if(it.w===w.id)items[j]={t:w.n,c:w.c,x:w.x||'',dur:w.dur,i:w.i,d:w.d}})));D.workouts=D.workouts.filter(x=>x.id!==w.id)})},'Tocca di nuovo per eliminare')
   })}
 
 function mTemplate(id,dup){
   const t=id?D.templates.find(x=>x.id===id):null;
-  const dr=t?JSON.parse(JSON.stringify(t)):{n:'',f:'Base',days:[[],[],[],[],[],[],[]]};
-  const isNew=!t||dup;if(dup)dr.n+=' (copia)';if(isNew)dr.id='t'+uid();let manual=-1;
+  const dr=t?JSON.parse(JSON.stringify(t)):{n:'',f:'Base',g:(G(UI.g)||{}).type||'amatori',days:[[],[],[],[],[],[],[]]};
+  const isNew=!t||dup;if(dup)dr.n+=' (copia)';if(isNew){dr.id='t'+uid();dr.by=TEAM.pub}let manual=-1;
   const sync=()=>{const n=sheet.querySelector('#tn');if(!n)return;dr.n=n.value;dr.f=sheet.querySelector('#tf').value};
   const body=()=>{
     return `<h2>${isNew?'Nuova settimana tipo':'Modifica settimana tipo'}</h2><label class="f" for="tn">Nome</label><input id="tn" value="${esc(dr.n)}"><label class="f" for="tf">Fase</label><select id="tf">${PH.map(p=>`<option${dr.f===p?' selected':''}>${p}</option>`).join('')}</select>`+
@@ -757,17 +777,37 @@ function mGroup(id){
     del:b=>twoStep(b,()=>{const gid=x.id;closeM();mut(()=>{D.groups=D.groups.filter(g=>g.id!==gid);D.entries=D.entries.filter(e=>e.g!==gid);D.goals=D.goals.filter(o=>o.g!==gid);for(const k in D.plan)if(k.startsWith(gid+'|'))delete D.plan[k]})},'Tocca di nuovo: si cancella tutto il gruppo')
   })}
 
+const EVENTI=['60 m','100 m','200 m','400 m','800 m','1500 m','3000 m','5000 m','10000 m','60 m ostacoli','100 m ostacoli','110 m ostacoli','400 m ostacoli','3000 m siepi','Cross','10 km su strada','Mezza maratona','Maratona','Salto in alto','Salto con l\'asta','Salto in lungo','Salto triplo','Getto del peso','Lancio del disco','Lancio del martello','Lancio del giavellotto','Pentathlon','Eptathlon','Decathlon','Staffetta 4×100','Staffetta 4×400'];
 function mGoal(id){
   const x=id?(D.goals||[]).find(o=>o.id===id):null;const g=x?x.g:UI.g;
-  openM(`<h2>${x?'Modifica obiettivo':'Nuovo obiettivo'}</h2><p class="muted" style="margin:0">Gruppo ${esc(G(g).n)}</p><label class="f" for="on">Gara o obiettivo</label><input id="on" value="${esc(x?x.n:'')}" placeholder="Per esempio Campionati regionali indoor"><label class="f" for="od">Data</label><input id="od" type="date" value="${x?x.date:''}"><p class="note">In alto vedrai quante settimane mancano e la fase consigliata per ognuna: prima Base e Carico (con uno Scarico ogni 4 settimane), poi Specifico, una settimana di Scarico e quella di gara. Con "Usa le fasi consigliate" le imposti tutte insieme.</p><div class="actions"><button class="btn pri" data-m="save">Salva</button>${x?'<button class="btn danger" data-m="del">Elimina obiettivo</button>':''}<button class="btn" data-m="close">Annulla</button></div>`,{
-    save:()=>{if(!need('on')||!need('od'))return;const n=val('on'),date=val('od');const nid=uid();closeM();mut(()=>{if(x){const y=D.goals.find(z=>z.id===x.id);if(y)Object.assign(y,{n,date})}else if(!D.goals.some(z=>z.id===nid))D.goals.push({id:nid,g,n,date,from:CUR})})},
+  openM(`<h2>${x?'Modifica obiettivo':'Nuovo obiettivo'}</h2><p class="muted" style="margin:0">Gruppo ${esc(G(g).n)}</p>
+  <label class="f" for="on">Nome della gara</label><input id="on" value="${esc(x?x.n:'')}" placeholder="Per esempio Campionati regionali indoor">
+  <label class="f" for="od">Data</label><input id="od" type="date" value="${x?x.date:''}">
+  <label class="f" for="oe">Evento</label><input id="oe" list="eventi" value="${esc(x&&x.ev||'')}" placeholder="Per esempio 800 m, Cross, Salto in lungo"><datalist id="eventi">${EVENTI.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
+  <label class="f" for="oo">Obiettivo</label><input id="oo" value="${esc(x&&x.ob||'')}" placeholder="Per esempio 1'55&quot;, sotto i 19', 6,50 m">
+  <p class="note">In alto vedrai quante settimane mancano e la struttura consigliata: prima Base e Carico (con uno Scarico ogni 4 settimane), poi Specifico, una settimana di Scarico e quella di gara. Con "Usa questa struttura" imposti il tipo di tutte le settimane insieme.</p>
+  <div class="actions"><button class="btn pri" data-m="save">Salva</button>${x?'<button class="btn danger" data-m="del">Elimina obiettivo</button>':''}<button class="btn" data-m="close">Annulla</button></div>`,{
+    save:()=>{if(!need('on')||!need('od'))return;const n=val('on'),date=val('od'),ev=val('oe'),ob=val('oo');const nid=uid();closeM();mut(()=>{if(x){const y=D.goals.find(z=>z.id===x.id);if(y)Object.assign(y,{n,date,ev,ob})}else if(!D.goals.some(z=>z.id===nid))D.goals.push({id:nid,g,n,date,ev,ob,from:CUR})})},
     del:b=>twoStep(b,()=>{closeM();mut(()=>{D.goals=D.goals.filter(o=>o.id!==x.id)})},'Tocca di nuovo per eliminare')})}
 function mUseAll(){
   const g=UI.g,x=goalsOf(g).filter(o=>monday(o.date)>=CUR)[0];if(!x)return;const c=goalCtx(g,monday(x.date));
   const from=c.start>CUR?c.start:CUR,ws=[];for(let w=from;w<=c.gw;w=addD(w,7))ws.push(w);
   const changed=ws.filter(w=>faseOf(g,w)&&faseOf(g,w)!==suggest(c.N,wkDiff(w,c.gw))).length;
-  openM(`<h2>Usare le fasi consigliate?</h2><p>Imposto la fase consigliata per le ${ws.length} settimane da questa settimana a ${esc(x.n)}.${changed?` ${changed} ${changed===1?'settimana ha':'settimane hanno'} già una fase diversa, che verrà sostituita.`:''}</p><label class="chk"><input type="checkbox" id="ufill" checked> Riempi le settimane vuote con una settimana tipo della fase</label><p class="note">Le settimane che hanno già degli allenamenti non vengono toccate.</p><div class="actions"><button class="btn pri" data-m="save">Sì, usa le fasi consigliate</button><button class="btn" data-m="close">Annulla</button></div>`,{
-    save:()=>{const fill=sheet.querySelector('#ufill').checked;closeM();let n=0;mut(()=>{ws.forEach(w=>{const f=suggest(c.N,wkDiff(w,c.gw));D.plan[g+'|'+w]=f;if(fill&&!D.entries.some(e=>e.g===g&&inWeek(e,w))){const t=tplFor(g,f);if(t){applyTpl(g,w,t.id);n++}}})});infoM(fill?`Fasi impostate. Ho riempito ${n} ${n===1?'settimana vuota':'settimane vuote'} con le settimane tipo.`:'Fasi impostate.')}})}
+  openM(`<h2>Usare questa struttura?</h2><p>Imposto il <b>tipo di settimana</b> (Base, Carico, Specifico, Scarico, Gara) per le ${ws.length} settimane da questa settimana a ${esc(x.n)}: le settimane prendono il colore del loro tipo.</p><p class="note"><b>Gli allenamenti non vengono inseriti</b>: li aggiungi tu, a mano o con "Usa settimana tipo…".${changed?` ${changed} ${changed===1?'settimana ha':'settimane hanno'} già un tipo diverso, che verrà sostituito.`:''}</p><div class="actions"><button class="btn pri" data-m="save">Usa questa struttura</button><button class="btn" data-m="close">Annulla</button></div>`,{
+    save:()=>{closeM();mut(()=>{ws.forEach(w=>{D.plan[g+'|'+w]=suggest(c.N,wkDiff(w,c.gw))})})}})}
+
+/* ---------- libreria: elementi di altre squadre (solo lettura) e tipi ---------- */
+function mWView(w){const k=CAT[w.c]||CAT.fac;
+  openM(`<h2>${esc(w.n)}</h2><p class="muted" style="margin:0 0 8px">${esc(k.l)}${w.dur?' · '+fmtDur(w.dur):''} · ${w.by?'creato da un\'altra squadra':'libreria di base'}</p>${w.d?`<p style="white-space:pre-line">${esc(w.d)}</p>`:''}<p class="note">Questo allenamento non si può modificare perché lo usano anche altre squadre. Puoi farne una copia della tua squadra e cambiare quella.</p><div class="actions"><button class="btn pri" data-m="dup">Duplica e modifica</button><button class="btn" data-m="close">Chiudi</button></div>`,{dup:()=>{closeM();mWorkout(null,w)}})}
+function mTplView(t){
+  openM(`<h2>${esc(t.n)}</h2><p style="margin:0 0 6px"><span class="fase" style="background:${PCOL[t.f]||'#8d939b'}">${esc(t.f)}</span> <span class="muted">${t.by?'creata da un\'altra squadra':'libreria di base'}</span></p><ul class="tdays">${t.days.map((items,i)=>`<li><b>${GGs[i]}</b><span>${items.map(it=>esc(resolve(it).t)).join(' + ')||'—'}</span></li>`).join('')}</ul><p class="note">Questa settimana tipo non si può modificare perché la usano anche altre squadre. Puoi farne una copia della tua squadra e cambiare quella.</p><div class="actions"><button class="btn pri" data-m="dup">Duplica e modifica</button><button class="btn" data-m="close">Chiudi</button></div>`,{dup:()=>{closeM();mTemplate(t.id,true)}})}
+const CCOL=['#2f9a52','#1b6e3c','#c49400','#b0306b','#8b3fb0','#e8761a','#d6332a','#7d8c1f','#5c6bc0','#1f63c6','#14a0b4','#795548','#e35d9a','#5a6b7a','#00897b','#9aa0a6'];
+function mCat(k){
+  const x=k?(D.cats||[]).find(c=>c.k===k):null;if(x&&!isMine(x))return;let col=x?x.c:CCOL[((D.cats||[]).length*5)%CCOL.length];
+  openM(`<h2>${x?'Modifica tipo':'Nuovo tipo di allenamento'}</h2><label class="f" for="cn">Nome</label><input id="cn" value="${esc(x?x.l:'')}" placeholder="Per esempio Aquagym"><label class="f">Colore</label><div class="swatches">${CCOL.map(c=>`<button type="button" data-m="col" data-c="${c}" aria-pressed="${col===c}" style="--c:${c}" aria-label="Colore"></button>`).join('')}</div><p class="note">Il nuovo tipo si potrà usare in tutte le squadre. Lo potrà cambiare solo la tua.</p><div class="actions"><button class="btn pri" data-m="save">Salva</button>${x?'<button class="btn danger" data-m="del">Elimina</button>':''}<button class="btn" data-m="close">Annulla</button></div>`,{
+    col:b=>{col=b.dataset.c;sheet.querySelectorAll('[data-m=col]').forEach(y=>y.setAttribute('aria-pressed',String(y.dataset.c===col)))},
+    save:()=>{if(!need('cn'))return;const l=val('cn'),nk='c'+uid();closeM();mut(()=>{if(!Array.isArray(D.cats))D.cats=[];if(x){const y=D.cats.find(c=>c.k===x.k);if(y)Object.assign(y,{l,c:col})}else if(!D.cats.some(c=>c.k===nk))D.cats.push({k:nk,l,c:col,by:TEAM.pub})})},
+    del:b=>twoStep(b,()=>{const kk=x.k;closeM();mut(()=>{D.cats=(D.cats||[]).filter(c=>c.k!==kk)})},'Tocca di nuovo: gli allenamenti di questo tipo restano, colorati come corsa facile')})}
 
 /* ---------- azioni ---------- */
 function copyPrev(w){const g=UI.g,p=addD(w,-7);
@@ -791,6 +831,7 @@ const ACT={
   settings:()=>mSettings(),
   install:()=>mInstall(),
   gate:()=>gateSubmit(),
+  newteam:()=>newTeam(),
   add:d=>mEntry({date:d.date}),
   edit:d=>mEntry({id:d.id}),
   tpl:d=>mTplApply(d.w),
@@ -802,8 +843,9 @@ const ACT={
   useSug:d=>mut(()=>{D.plan[UI.g+'|'+d.w]=d.f}),
   useAll:()=>mUseAll(),
   lt:d=>setUI({lt:d.t}),
-  editW:d=>mWorkout(d.id),
-  editT:d=>mTemplate(d.id,false),
+  editW:d=>{const w=d.id&&Wk(d.id);if(w&&!isMine(w))mWView(w);else mWorkout(d.id)},
+  editC:d=>mCat(d.id),
+  editT:d=>{const t=d.id&&D.templates.find(x=>x.id===d.id);if(t&&!isMine(t))mTplView(t);else mTemplate(d.id,false)},
   dupT:d=>mTemplate(d.id,true),
   editG:d=>mGroup(d.id),
   export:()=>exportData(),
@@ -815,6 +857,9 @@ document.addEventListener('change',ev=>{const el=ev.target;if(modal.contains(el)
   if(c==='fase'){const w=el.dataset.w,v=el.value;mut(()=>{if(v)D.plan[UI.g+'|'+w]=v;else delete D.plan[UI.g+'|'+w]})}
   else if(c==='lc')setUI({lc:el.value});
   else if(c==='lq')setUI({lq:el.value});
+  else if(c==='tf')setUI({tf:el.value});
+  else if(c==='tg')setUI({tg:el.value});
+  else if(c==='tq')setUI({tq:el.value});
   else if(c==='import'&&el.files[0])importData(el.files[0])});
 let dragId=null;
 document.addEventListener('dragstart',ev=>{const c=ev.target.closest?.('.chip');if(!c)return;dragId=c.dataset.id;try{ev.dataTransfer.setData('text/plain',dragId);ev.dataTransfer.effectAllowed='move'}catch(e){}});
@@ -866,7 +911,7 @@ function makePdf(gs,nw,det){
       
       if(gc)wrap(pdfTxt(gc.k===0?'Obiettivo: '+gc.goal.n:gc.k+(gc.k===1?' sett. a ':' sett. a ')+gc.goal.n),0,gW-2*PAD).forEach(s=>head.push({t:s,m:1}));
       const days=[0,1,2,3,4,5,6].map(i=>{const d=addD(w,i),out=[];
-        goalsOf(g).filter(o=>o.date===d).forEach(o=>wrap(pdfTxt('Obiettivo: '+o.n),1,dW-2*PAD).forEach(s=>out.push({t:s,b:1,c:'#c5432a'})));
+        goalsOf(g).filter(o=>o.date===d).forEach(o=>wrap(pdfTxt('Obiettivo: '+o.n+(o.ev?' - '+o.ev:'')+(o.ob?' - '+o.ob:'')),1,dW-2*PAD).forEach(s=>out.push({t:s,b:1,c:'#c5432a'})));
         const es=D.entries.filter(e=>e.g===g&&e.date===d);
         es.forEach((e,j)=>{const cat=CAT[e.c]||CAT.fac;const col=cat.c.startsWith('#')?cat.c:'#1b1b1b';
           wrap(pdfTxt(e.t),1,dW-2*PAD-DOT-0.8).forEach((s,n)=>out.push({t:s,b:1,dot:n===0?col:null,ind:1}));
@@ -929,7 +974,7 @@ function mFeedback(){
       const gr=G(UI.g),body={ok,ko,versione:'v'+APP_VERSION,dispositivo:dev(),dove:(UI.view==='lib'?'Libreria':'Settimane')+(gr?' · gruppo '+gr.n:'')};
       if(!REMOTE){const t=`Cosa va bene: ${ok||'-'}\nCosa non va: ${ko||'-'}`;msg.textContent="In questa anteprima il messaggio non si può inviare: è stato copiato, incollalo dove vuoi.";try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}return}
       b.disabled=true;b.textContent='Invio…';
-      call('feedback',JSON.stringify(body)).then(()=>{closeM();infoM('Grazie! Il suggerimento è stato inviato.')},e=>{b.disabled=false;b.textContent='Invia';msg.textContent=e instanceof CodeError?'Il codice squadra non è più valido.':'Non inviato: controlla la connessione e riprova. Il testo resta qui.'})}
+      call('feedback',{data:JSON.stringify(body)}).then(()=>{closeM();infoM('Grazie! Il suggerimento è stato inviato.')},e=>{b.disabled=false;b.textContent='Invia';msg.textContent=e instanceof CodeError?'Il codice squadra non è più valido.':'Non inviato: controlla la connessione e riprova. Il testo resta qui.'})}
   })}
 
 /* ---------- installazione, impostazioni, codice squadra ---------- */
@@ -941,7 +986,7 @@ const isAndroid=()=>/android/i.test(navigator.userAgent);
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;subBar()});
 addEventListener('appinstalled',()=>{installEvt=null;subBar()});
 function subBar(){if(!REMOTE)return;const st=document.getElementById('status')?.textContent||'';
-  subEl.innerHTML=`<span id="status">${esc(st)}</span><button type="button" data-act="settings">Impostazioni</button>${standalone()?'':'<button type="button" data-act="install">Installa l\'app</button>'}`}
+  subEl.innerHTML=`${TEAM.nome?`<b>${esc(TEAM.nome)}</b><span aria-hidden="true">·</span>`:''}<span id="status">${esc(st)}</span><button type="button" data-act="settings">Impostazioni</button>${standalone()?'':'<button type="button" data-act="install">Installa l\'app</button>'}`}
 function installSteps(){const code=teamCode();
   const ios=`<p><b>iPhone e iPad</b> (con Safari):</p><ol class="steps"><li>Tocca il pulsante <b>Condividi</b>, il quadrato con la freccia verso l'alto.</li><li>Scorri e scegli <b>Aggiungi alla schermata Home</b>.</li><li>Lascia attiva l'opzione per aprirla come app web e tocca <b>Aggiungi</b>.</li></ol>${code?`<p class="note">Quando apri l'app dall'icona la prima volta, ti chiede di nuovo il codice squadra: <b>${esc(code)}</b>. Poi non lo chiede più.</p>`:''}`;
   const and=`<p><b>Android</b> (con Chrome):</p><ol class="steps"><li>Tocca il menu <b>⋮</b> in alto a destra.</li><li>Scegli <b>Installa app</b> oppure <b>Aggiungi a schermata Home</b>.</li></ol>`;
@@ -953,21 +998,32 @@ const inviteLink=()=>location.origin+location.pathname+'#codice='+encodeURICompo
 function mSettings(){
   const code=teamCode();
   openM(`<h2>Impostazioni</h2>
-  <h3 style="border:0;padding-top:0;margin-top:8px">Codice squadra</h3><p class="codebig">${esc(code)}</p><p class="note">Manda il link di invito: chi lo apre entra senza scrivere il codice, e da lì in poi l'app resta sempre aperta.</p><div class="row"><button class="btn small" data-m="cpl">Copia link di invito</button>${navigator.share?'<button class="btn small" data-m="share">Condividi…</button>':''}</div>
+  <h3 style="border:0;padding-top:0;margin-top:8px">Squadra ${esc(TEAM.nome)}</h3><p class="note" style="margin:0">Codice per entrare:</p><p class="codebig">${esc(code)}</p><p class="note">Manda il link di invito: chi lo apre entra senza scrivere il codice, e da lì in poi l'app resta sempre aperta.</p><div class="row"><button class="btn small" data-m="cpl">Copia link di invito</button>${navigator.share?'<button class="btn small" data-m="share">Condividi…</button>':''}</div>
   <h3>Installa sul telefono</h3>${standalone()?"<p>L'app è già installata su questo telefono ✓</p>":installSteps()+(installEvt?'<div class="row"><button class="btn small pri" data-m="inst">Installa ora</button></div>':'')}
   <h3>Copie di sicurezza</h3><p class="note">Il foglio Google tiene da solo una copia al giorno delle ultime due settimane. Con "Salva una copia" puoi scaricarne una anche tu.</p>
-  <h3>Altro</h3><div class="row"><button class="btn small" data-m="chg">Cambia codice squadra</button></div><p class="note">Versione dell'app ${APP_VERSION}</p>
+  <h3>Altro</h3><div class="row"><button class="btn small" data-m="chg">Entra in un'altra squadra o creane una nuova</button></div><p class="note">Versione dell'app ${APP_VERSION}</p>
   <div class="actions"><button class="btn" data-m="close">Chiudi</button></div>`,{
     cpl:b=>{const t=inviteLink();try{navigator.clipboard.writeText(t).then(()=>{b.textContent='Link copiato ✓'},()=>{b.textContent=t})}catch(e){b.textContent=t}},
     share:()=>{navigator.share({title:'Pianificatore allenamenti',text:'Il programma degli allenamenti. Codice squadra: '+code,url:inviteLink()}).catch(()=>{})},
     inst:()=>{closeM();mInstall()},
-    chg:()=>{closeM();confirmM('Cambiare codice squadra?','Dovrai scrivere il nuovo codice.','Sì, cambia',()=>{try{localStorage.removeItem(KEY_CODE)}catch(e){}location.reload()})}
+    chg:()=>{closeM();confirmM('Cambiare squadra?','Potrai entrare con un altro codice o creare una nuova squadra. Per tornare in questa ti servirà il suo codice.','Sì, cambia',()=>{try{localStorage.removeItem(KEY_CODE)}catch(e){}location.reload()})}
   })}
 function showGate(wrong){
   if(!modal.hidden){modal.hidden=true;sheet.innerHTML='';MH={}}
   tabsEl.innerHTML='';subEl.innerHTML='';
-  main.innerHTML=`<div class="gate"><h1>Benvenuto!</h1><p>Per entrare serve il <b>codice squadra</b>. Si scrive una volta sola: poi l'app resta sempre aperta.</p>${wrong?'<p class="err">Il codice non è giusto. Controllalo e riprova.</p>':''}<label class="f" for="gcode">Codice squadra</label><input id="gcode" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${wrong?esc(teamCode()):''}"><div class="actions"><button class="btn pri" data-act="gate">Entra</button></div></div>`;
+  main.innerHTML=`<div class="gate"><h1>Benvenuto!</h1><p>Entra con il <b>codice della tua squadra</b>. Si scrive una volta sola: poi l'app resta sempre aperta.</p>${wrong?'<p class="err">Il codice non è giusto. Controllalo e riprova.</p>':''}<label class="f" for="gcode">Codice squadra</label><input id="gcode" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" value="${wrong?esc(teamCode()):''}"><div class="actions"><button class="btn pri" data-act="gate">Entra</button></div>
+  <h2 style="margin-top:40px">Nuova squadra</h2><p class="note">Crea una squadra con il suo calendario: lo vede solo chi ha il suo codice. La libreria degli allenamenti è in comune tra tutte le squadre.</p>
+  <label class="f" for="nn">Nome della squadra</label><input id="nn" maxlength="60" placeholder="Per esempio Atletica Rossi">
+  <label class="f" for="nc">Codice per entrare</label><input id="nc" maxlength="20" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" value="${casuale(6)}"><p class="note">Da 4 a 20 lettere o numeri. Puoi sceglierlo tu o tenere questo: poi lo mandi a chi deve entrare.</p>
+  <p class="err" id="nerr" role="status"></p><div class="actions"><button class="btn" data-act="newteam">Crea la squadra</button></div></div>`;
   const i=document.getElementById('gcode');i.addEventListener('keydown',e=>{if(e.key==='Enter')gateSubmit()});if(!wrong)i.focus()}
+async function newTeam(){
+  const n=(document.getElementById('nn').value||'').trim(),c=(document.getElementById('nc').value||'').trim().toUpperCase(),er=document.getElementById('nerr'),b=document.querySelector('[data-act=newteam]');
+  if(!n){er.textContent='Scrivi il nome della squadra.';return}
+  if(!/^[A-Z0-9]{4,20}$/.test(c)){er.textContent='Il codice deve avere da 4 a 20 lettere o numeri, senza spazi.';return}
+  b.disabled=true;b.textContent='Creo la squadra…';er.textContent='';
+  try{await call('createTeam',{nome:n,nuovo:c});try{localStorage.setItem(KEY_CODE,c)}catch(e){}location.reload()}
+  catch(e){const m=String(e&&e.message||e);er.textContent=/fetch|network|HTTP/i.test(m)?'Nessuna connessione: riprova.':m;b.disabled=false;b.textContent='Crea la squadra'}}
 function gateSubmit(){const v=(document.getElementById('gcode')?.value||'').trim().toUpperCase();if(!v)return;try{localStorage.setItem(KEY_CODE,v)}catch(e){}location.reload()}
 document.addEventListener('focusout',()=>{if(needRender&&modal.hidden)setTimeout(()=>{const a=document.activeElement;if(needRender&&modal.hidden&&!(a&&main.contains(a)&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)))render()},300)});
 addEventListener('beforeunload',ev=>{if(pending.length||inflight){ev.preventDefault();ev.returnValue=''}});
@@ -978,24 +1034,25 @@ async function boot(){
   if(!REMOTE){
     subEl.textContent='Anteprima: i dati restano solo su questo dispositivo.';
     try{const r=localStorage.getItem(KEY);if(r){D=migrate(JSON.parse(r));const gn=(D.goals||[]).map(o=>o.g+'|'+o.n).sort().join(',');if(gn==='fondo|Campionati regionali di cross,mezzo|Campionati regionali indoor'){D.entries=[];D.goals=[];D.plan={}}}else{const o=localStorage.getItem(KEY_OLD);if(o){const p=JSON.parse(o);if(p&&Array.isArray(p.groups)&&p.entries&&p.entries.length)D=migrate(fromV1(p))}}}catch(e){D=null}
-    if(!D||!Array.isArray(D.groups)||!D.groups.length){D=seedBase()}
+    if(!D||!Array.isArray(D.groups)){D=seedBase()}
+    if(!Array.isArray(D.cats))D.cats=[];
     save();render();return}
   if(!teamCode()){showGate(false);return}
   subEl.innerHTML='<span id="status"></span>';subBar();setStatus('load');
   main.innerHTML='<p class="note">Caricamento del programma…</p>';
   let offline=false,lost=false;
-  try{const st=JSON.parse(await call('getState'));VER=Number(st.ver)||0;const c=readCache();
-    if(st.data){D=migrate(st.data);
-      if(c&&c.dirty){if(Number(c.ver)===VER){D=migrate(c.data);pending.push(()=>{});flush()}else lost=true}}
-    else{D=seedBase();pending.push(()=>{});flush()}
+  try{const st=JSON.parse(await call('getState'));TEAM=st.team||TEAM;VER=Number(st.ver)||0;LVER=Number(st.lver)||0;D=fromState(st);LIBSYNC=st.lib?JSON.stringify(libOf(D)):'';
+    const c=readCache();
+    if(c&&c.dirty){if(Number(c.ver)===VER&&Number(c.lver)===LVER){D=migrate(c.data);if(!Array.isArray(D.cats))D.cats=[];LIBSYNC=c.libsync||LIBSYNC;pending.push(()=>{});flush()}else lost=true}
+    if(!st.data||!st.lib){pending.push(()=>{});flush()}
     if(!pending.length)saveCache(false)}
   catch(e){
     if(e instanceof CodeError){showGate(true);return}
     const c=readCache();
     if(!c){main.innerHTML='<div class="empty">Non riesco a caricare i dati. Controlla la connessione e riapri l\'app.</div>';setStatus('err');return}
-    D=migrate(c.data);VER=Number(c.ver)||0;offline=true;
+    D=migrate(c.data);if(!Array.isArray(D.cats))D.cats=[];VER=Number(c.ver)||0;LVER=Number(c.lver)||0;LIBSYNC=c.libsync||'';TEAM=c.team||TEAM;offline=true;
     if(c.dirty){pending.push(()=>{});setTimeout(flush,3000)}}
-  setStatus(offline?'off':pending.length?'saving':'ok');render();
+  subBar();setStatus(offline?'off':pending.length?'saving':'ok');render();
   if(lost)infoM('Alcune modifiche fatte senza connessione non sono state salvate, perché nel frattempo qualcun altro ha aggiornato il programma. Controlla e, se serve, rifalle.');
   setInterval(poll,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
   addEventListener('online',()=>{if(pending.length)flush();else poll()});
