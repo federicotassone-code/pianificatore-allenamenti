@@ -243,6 +243,11 @@ body.dragging .trash{display:flex}
 .devbar .btn{background:transparent;color:#fff;border-color:rgba(255,255,255,.7)}
 .devbtn{display:block;margin-top:2px;background:none;border:0;color:var(--soft);font-size:13px;text-decoration:underline;padding:6px 0}
 .lw[disabled]{cursor:default;opacity:1;color:inherit}
+.chip .cd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-style:italic;font-weight:400;font-size:13px;line-height:1.25;color:var(--soft);margin-top:1px;overflow-wrap:anywhere}
+.vchips.row1{flex-wrap:nowrap;overflow-x:auto;margin:0 0 4px;padding-bottom:4px;scrollbar-width:thin;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:28px}
+.vchips.row1 .vchip{flex:none;white-space:nowrap;min-height:36px;padding:3px 10px;font-size:14px;border-width:1.5px;border-radius:999px}
+.actions.stick{position:sticky;bottom:-20px;z-index:2;background:var(--bg);margin:14px calc(-1 * max(16px,3vw)) -20px;padding:12px max(16px,3vw) calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.actions.stick .btn{flex:1 1 0;max-width:260px}
 @media(max-width:520px){.seg{display:flex;width:100%}.seg button{flex:1 1 auto;min-width:0;padding:4px 6px;font-size:15px;line-height:1.15}}
 @media(max-width:700px){.tchips{flex-wrap:nowrap;overflow-x:auto;margin:8px -4px;padding:0 4px 6px;scrollbar-width:thin}.tchip{white-space:nowrap;flex:none}.f3{gap:6px}}
 </style>
@@ -262,7 +267,7 @@ body.dragging .trash{display:flex}
 <script>
 {
 const KEY='pianificatore-allenamenti-2',KEY_OLD='pianificatore-allenamenti-1',KEY_UI='pianificatore-allenamenti-ui-2';
-const APP_VERSION='4.0.1';
+const APP_VERSION='4.0.2';
 const CFG=window.GA_CONFIG||{};
 const API=String(CFG.apiUrl||'').trim();
 const REMOTE=!!API;
@@ -408,7 +413,7 @@ function sugFor(g,w){const c=goalCtx(g,w);return c&&c.inBlock?{f:suggest(c.N,c.k
 const tabsEl=document.getElementById('tabs'),main=document.getElementById('main');
 const modal=document.getElementById('modal'),sheet=document.getElementById('sheet');
 const catDot=c=>`<span class="dot" style="background:${catOf(c).c}"></span>`;
-function chip(e){const r=resolve(e);return `<button class="chip" draggable="${TOUCH?'false':'true'}" data-act="edit" data-id="${e.id}" style="--c:${catOf(r.c).c}"><b>${esc(r.t)}${e.es?'<span class="esito" title="C\'è il commento su com\'è andato"> ✓</span>':''}</b></button>`}
+function chip(e){const r=resolve(e),det=[e.km,e.tm,e.rt,e.s].filter(Boolean).join(' · ');return `<button class="chip" draggable="${TOUCH?'false':'true'}" data-act="edit" data-id="${e.id}" style="--c:${catOf(r.c).c}"><b>${esc(r.t)}${e.es?'<span class="esito" title="C\'è il commento su com\'è andato"> ✓</span>':''}</b>${det?`<span class="cd">${esc(det)}</span>`:''}</button>`}
 function phaseSelect(w,f){const ks=f&&!PH.includes(f)?[...PH,f]:PH;return `<select data-chg="fase" data-w="${w}" aria-label="Tipologia della settimana" style="background:${f&&PCOL[f]?PCOL[f]:'#8d939b'}"><option value="">Fase: —</option>${ks.map(p=>`<option value="${esc(p)}"${p===f?' selected':''}>Fase: ${esc(phL(p))}</option>`).join('')}</select>`}
 function groupChips(){return `<div class="gchips noprint" role="group" aria-label="Gruppi">${D.groups.map(g=>`<button class="gchip" data-act="grp" data-g="${g.id}" aria-pressed="${UI.g===g.id}" style="--c:${g.color}"><span class="dot" style="background:${g.color}"></span>${esc(g.n)}</button>`).join('')}<button class="gchip plus" data-act="editG" aria-label="Aggiungi un gruppo" title="Aggiungi un gruppo">+</button></div>`}
 function groupBand(gr){return `<div class="gband" style="--gc:${gr.color}"><div><span class="lab">Gruppo</span><h1>${esc(gr.n)}</h1><span class="sub">${ndOf(gr)} ${ndOf(gr)===1?'giorno':'giorni'} di allenamento a settimana</span></div><button class="btn small noprint" data-act="editG" data-id="${gr.id}">Modifica</button></div>`}
@@ -503,14 +508,14 @@ function mEntry(o){
   const formBody=()=>{const w=st.w&&Wk(st.w),k=catOf(w?w.c:st.c),vs=w?varsOf(w.id):[],ps=past();
     return `<h2>${w?esc(w.n):(e?'Modifica allenamento':'Nuovo allenamento')}</h2><p class="muted" style="margin:0">${w?`${catDot(w.c)} ${esc(k.l)} · `:''}${esc(gr.n)}</p>${w&&w.d?`<p class="note" style="margin:6px 0 0">${esc(w.d)}</p>`:''}
     ${w?'':`<label class="f" for="ft">Titolo</label><input id="ft" value="${esc(st.t)}"><label class="f" for="fc">Tipologia</label>${catSel('fc',st.c||(CATS[0]||{}).k)}`}
-    ${vs.length||ps.length?`<label class="f">Varianti <span class="muted" style="font-weight:400;font-size:15px">(facoltative: toccane una per riempire i dettagli)</span></label><div class="vchips">${vs.map(v=>`<button type="button" class="vchip" data-m="var" data-v="v:${v.id}">${esc(vLabel(v))}</button>`).join('')}${ps.map(x=>`<button type="button" class="vchip past" data-m="var" data-v="p:${x.id}" title="Fatto il ${pd(x.date).getDate()} ${MMs[pd(x.date).getMonth()]}">${esc(vLabel(x))}</button>`).join('')}</div>${ps.length?'<p class="note" style="margin:0">Tratteggiate: fatte in passato da questo gruppo o da altri della squadra.</p>':''}`:''}
+    ${vs.length||ps.length?`<label class="f">Varianti <span class="muted" style="font-weight:400;font-size:14px">tocca per riempire i dettagli${ps.length?' · tratteggiate: già fatte':''}</span></label><div class="vchips row1">${vs.map(v=>`<button type="button" class="vchip" data-m="var" data-v="v:${v.id}">${esc(vLabel(v))}</button>`).join('')}${ps.map(x=>`<button type="button" class="vchip past" data-m="var" data-v="p:${x.id}" title="Fatto il ${pd(x.date).getDate()} ${MMs[pd(x.date).getMonth()]}">${esc(vLabel(x))}</button>`).join('')}</div>`:''}
     <div class="f3"><div><label for="fkm">Distanza</label><input id="fkm" value="${esc(st.km)}"></div><div><label for="ftm">Tempo</label><input id="ftm" value="${esc(st.tm)}"></div><div><label for="frt">Ritmo</label><input id="frt" value="${esc(st.rt)}"></div></div>
     <label class="f" for="fs">Struttura</label><textarea id="fs" rows="2" style="min-height:66px">${esc(st.s)}</textarea>
     <label class="f">Giorno</label><div class="days7">${[0,1,2,3,4,5,6].map(i=>{const d=addD(wk(),i);return `<button type="button" class="dbtn" data-m="day" data-d="${d}" aria-pressed="${d===st.nd}"><span>${GGs[i]}</span><b>${pd(d).getDate()}</b></button>`}).join('')}</div>
     <label class="f" for="fdate" style="font-weight:400;font-size:15px">Oppure un'altra data</label><input type="date" id="fdate" value="${st.nd}">
     <label class="f" for="fes">Com'è andato</label><textarea id="fes" rows="2" style="min-height:66px">${esc(st.es)}</textarea>
     ${w?`<label class="chk" style="margin-top:8px"><input type="checkbox" id="tovar"> Salva i dettagli come nuova variante di ${esc(w.n)}</label>`:(e?'':'<label class="chk" style="margin-top:8px"><input type="checkbox" id="tolib"> Aggiungi anche alla libreria</label>')}
-    <div class="actions"><button class="btn pri" data-m="save">Salva</button>${e?'<button class="btn" data-m="dup">Salva una copia</button>':''}<button class="btn" data-m="chw">Cambia allenamento</button>${e?'<button class="btn danger" data-m="del">Elimina</button>':''}<button class="btn" data-m="close">Annulla</button></div>`};
+    <div class="row" style="margin-top:16px">${e?'<button class="btn small" data-m="dup">Salva una copia</button>':''}<button class="btn small" data-m="chw">Cambia allenamento</button>${e?'<button class="btn small danger" data-m="del">Elimina</button>':''}</div><div class="actions stick"><button class="btn pri" data-m="save">Salva</button><button class="btn" data-m="close">Annulla</button></div>`};
   const re=top=>{const s=sheet.scrollTop;sheet.innerHTML=mode==='pick'?pickBody():formBody();sheet.scrollTop=top?0:s;if(mode==='pick'){const i=sheet.querySelector('#ls');if(i&&!TOUCH)i.focus()}};
   const read=()=>{const w=st.w&&Wk(st.w);const nv={w:w?w.id:'',t:w?w.n:st.t.trim(),c:w?w.c:(st.c||'')};['km','tm','rt','s','es'].forEach(k=>{const v=String(st[k]||'').trim();if(v)nv[k]=v});return nv};
   const markDay=()=>sheet.querySelectorAll('.dbtn').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.d===st.nd)));
