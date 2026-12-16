@@ -244,8 +244,9 @@ body.dragging .trash{display:flex}
 .devbtn{display:block;margin-top:2px;background:none;border:0;color:var(--soft);font-size:13px;text-decoration:underline;padding:6px 0}
 .lw[disabled]{cursor:default;opacity:1;color:inherit}
 .chip .cd{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-style:italic;font-weight:400;font-size:13px;line-height:1.25;color:var(--soft);margin-top:1px;overflow-wrap:anywhere}
-.vchips.row1{flex-wrap:nowrap;overflow-x:auto;margin:0 0 4px;padding-bottom:4px;scrollbar-width:thin;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:28px}
-.vchips.row1 .vchip{flex:none;white-space:nowrap;min-height:36px;padding:3px 10px;font-size:14px;border-width:1.5px;border-radius:999px}
+.vchips.mini{gap:5px 4px;margin:2px 0 4px}
+.vchips.mini .vchip{min-height:30px;padding:2px 9px;font-size:13px;font-weight:700;line-height:1.2;border-width:1.5px;border-radius:999px;white-space:normal}
+.vchips.mini .vchip.past{font-weight:400}
 .actions.stick{position:sticky;bottom:-20px;z-index:2;background:var(--bg);margin:14px calc(-1 * max(16px,3vw)) -20px;padding:12px max(16px,3vw) calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .actions.stick .btn{flex:1 1 0;max-width:260px}
 @media(max-width:520px){.seg{display:flex;width:100%}.seg button{flex:1 1 auto;min-width:0;padding:4px 6px;font-size:15px;line-height:1.15}}
@@ -267,7 +268,7 @@ body.dragging .trash{display:flex}
 <script>
 {
 const KEY='pianificatore-allenamenti-2',KEY_OLD='pianificatore-allenamenti-1',KEY_UI='pianificatore-allenamenti-ui-2';
-const APP_VERSION='4.0.2';
+const APP_VERSION='4.0.3';
 const CFG=window.GA_CONFIG||{};
 const API=String(CFG.apiUrl||'').trim();
 const REMOTE=!!API;
@@ -508,7 +509,7 @@ function mEntry(o){
   const formBody=()=>{const w=st.w&&Wk(st.w),k=catOf(w?w.c:st.c),vs=w?varsOf(w.id):[],ps=past();
     return `<h2>${w?esc(w.n):(e?'Modifica allenamento':'Nuovo allenamento')}</h2><p class="muted" style="margin:0">${w?`${catDot(w.c)} ${esc(k.l)} · `:''}${esc(gr.n)}</p>${w&&w.d?`<p class="note" style="margin:6px 0 0">${esc(w.d)}</p>`:''}
     ${w?'':`<label class="f" for="ft">Titolo</label><input id="ft" value="${esc(st.t)}"><label class="f" for="fc">Tipologia</label>${catSel('fc',st.c||(CATS[0]||{}).k)}`}
-    ${vs.length||ps.length?`<label class="f">Varianti <span class="muted" style="font-weight:400;font-size:14px">tocca per riempire i dettagli${ps.length?' · tratteggiate: già fatte':''}</span></label><div class="vchips row1">${vs.map(v=>`<button type="button" class="vchip" data-m="var" data-v="v:${v.id}">${esc(vLabel(v))}</button>`).join('')}${ps.map(x=>`<button type="button" class="vchip past" data-m="var" data-v="p:${x.id}" title="Fatto il ${pd(x.date).getDate()} ${MMs[pd(x.date).getMonth()]}">${esc(vLabel(x))}</button>`).join('')}</div>`:''}
+    ${vs.length||ps.length?`<label class="f">Varianti <span class="muted" style="font-weight:400;font-size:14px">tocca per riempire i dettagli${ps.length?' · tratteggiate: già fatte':''}</span></label><div class="vchips mini">${vs.map(v=>`<button type="button" class="vchip" data-m="var" data-v="v:${v.id}">${esc(vLabel(v))}</button>`).join('')}${ps.map(x=>`<button type="button" class="vchip past" data-m="var" data-v="p:${x.id}" title="Fatto il ${pd(x.date).getDate()} ${MMs[pd(x.date).getMonth()]}">${esc(vLabel(x))}</button>`).join('')}</div>`:''}
     <div class="f3"><div><label for="fkm">Distanza</label><input id="fkm" value="${esc(st.km)}"></div><div><label for="ftm">Tempo</label><input id="ftm" value="${esc(st.tm)}"></div><div><label for="frt">Ritmo</label><input id="frt" value="${esc(st.rt)}"></div></div>
     <label class="f" for="fs">Struttura</label><textarea id="fs" rows="2" style="min-height:66px">${esc(st.s)}</textarea>
     <label class="f">Giorno</label><div class="days7">${[0,1,2,3,4,5,6].map(i=>{const d=addD(wk(),i);return `<button type="button" class="dbtn" data-m="day" data-d="${d}" aria-pressed="${d===st.nd}"><span>${GGs[i]}</span><b>${pd(d).getDate()}</b></button>`}).join('')}</div>
