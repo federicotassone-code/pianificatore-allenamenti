@@ -268,7 +268,7 @@ body.dragging .trash{display:flex}
 <script>
 {
 const KEY='pianificatore-allenamenti-2',KEY_OLD='pianificatore-allenamenti-1',KEY_UI='pianificatore-allenamenti-ui-2';
-const APP_VERSION='4.0.3';
+const APP_VERSION='4.0.4';
 const CFG=window.GA_CONFIG||{};
 const API=String(CFG.apiUrl||'').trim();
 const REMOTE=!!API;
@@ -509,7 +509,7 @@ function mEntry(o){
   const formBody=()=>{const w=st.w&&Wk(st.w),k=catOf(w?w.c:st.c),vs=w?varsOf(w.id):[],ps=past();
     return `<h2>${w?esc(w.n):(e?'Modifica allenamento':'Nuovo allenamento')}</h2><p class="muted" style="margin:0">${w?`${catDot(w.c)} ${esc(k.l)} · `:''}${esc(gr.n)}</p>${w&&w.d?`<p class="note" style="margin:6px 0 0">${esc(w.d)}</p>`:''}
     ${w?'':`<label class="f" for="ft">Titolo</label><input id="ft" value="${esc(st.t)}"><label class="f" for="fc">Tipologia</label>${catSel('fc',st.c||(CATS[0]||{}).k)}`}
-    ${vs.length||ps.length?`<label class="f">Varianti <span class="muted" style="font-weight:400;font-size:14px">tocca per riempire i dettagli${ps.length?' · tratteggiate: già fatte':''}</span></label><div class="vchips mini">${vs.map(v=>`<button type="button" class="vchip" data-m="var" data-v="v:${v.id}">${esc(vLabel(v))}</button>`).join('')}${ps.map(x=>`<button type="button" class="vchip past" data-m="var" data-v="p:${x.id}" title="Fatto il ${pd(x.date).getDate()} ${MMs[pd(x.date).getMonth()]}">${esc(vLabel(x))}</button>`).join('')}</div>`:''}
+    ${vs.length||ps.length?`<label class="f">Varianti <span class="muted" style="font-weight:400;font-size:14px">tocca per riempire i dettagli${ps.length?' · tratteggiate: già fatte':''}</span></label><div class="vchips mini">${[...vs.map(v=>({l:vLabel(v),h:`<button type="button" class="vchip" data-m="var" data-v="v:${v.id}">${esc(vLabel(v))}</button>`})),...ps.map(x=>({l:vLabel(x),h:`<button type="button" class="vchip past" data-m="var" data-v="p:${x.id}" title="Fatto il ${pd(x.date).getDate()} ${MMs[pd(x.date).getMonth()]}">${esc(vLabel(x))}</button>`}))].sort((a,b)=>a.l.length-b.l.length||a.l.localeCompare(b.l,'it',{numeric:true})).map(o=>o.h).join('')}</div>`:''}
     <div class="f3"><div><label for="fkm">Distanza</label><input id="fkm" value="${esc(st.km)}"></div><div><label for="ftm">Tempo</label><input id="ftm" value="${esc(st.tm)}"></div><div><label for="frt">Ritmo</label><input id="frt" value="${esc(st.rt)}"></div></div>
     <label class="f" for="fs">Struttura</label><textarea id="fs" rows="2" style="min-height:66px">${esc(st.s)}</textarea>
     <label class="f">Giorno</label><div class="days7">${[0,1,2,3,4,5,6].map(i=>{const d=addD(wk(),i);return `<button type="button" class="dbtn" data-m="day" data-d="${d}" aria-pressed="${d===st.nd}"><span>${GGs[i]}</span><b>${pd(d).getDate()}</b></button>`}).join('')}</div>
