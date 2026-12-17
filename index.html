@@ -269,7 +269,7 @@ body.dragging .trash{display:flex}
 <script>
 {
 const KEY='pianificatore-allenamenti-2',KEY_OLD='pianificatore-allenamenti-1',KEY_UI='pianificatore-allenamenti-ui-2';
-const APP_VERSION='4.0.5';
+const APP_VERSION='4.0.6';
 const CFG=window.GA_CONFIG||{};
 const API=String(CFG.apiUrl||'').trim();
 const REMOTE=!!API;
@@ -509,27 +509,22 @@ function mEntry(o){
   const past=()=>{if(!st.w)return[];const lib=new Set(varsOf(st.w).map(vLabel));const seen=new Set();return D.entries.filter(x=>x.w===st.w&&(!e||x.id!==e.id)&&DF.some(k=>x[k])).sort((a,b)=>a.date<b.date?1:-1).filter(x=>{const l=vLabel(x);if(lib.has(l)||seen.has(l))return false;seen.add(l);return true}).slice(0,6)};
   const pickBody=()=>`<h2>${e?'Cambia allenamento':'Aggiungi allenamento'}</h2><p class="muted" style="margin:0 0 6px">${esc(gr.n)} · ${dayTxt()}</p>${pickH(true)}<div class="actions">${e?'<button class="btn" data-m="back">Indietro</button>':''}<button class="btn" data-m="close">Annulla</button></div>`;
   const formBody=()=>{const w=st.w&&Wk(st.w),k=catOf(w?w.c:st.c),vs=w?varsOf(w.id):[],ps=past();
-    return `<h2>${w?esc(w.n):(e?'Modifica allenamento':'Nuovo allenamento')}</h2><p class="muted" style="margin:0">${w?`${catDot(w.c)} ${esc(k.l)} · `:''}${esc(gr.n)}</p>${w&&w.d?`<p class="note" style="margin:6px 0 0">${esc(w.d)}</p>`:''}
+    return `<h2>${w?esc(w.n):(e?'Modifica allenamento':'Nuovo allenamento')}</h2><p class="muted" style="margin:0">${w?`${catDot(w.c)} ${esc(k.l)} · `:''}${esc(gr.n)} · ${dayTxt()}</p>${w&&w.d?`<p class="note" style="margin:6px 0 0">${esc(w.d)}</p>`:''}
     ${w?'':`<label class="f" for="ft">Titolo</label><input id="ft" value="${esc(st.t)}"><label class="f" for="fc">Tipologia</label>${catSel('fc',st.c||(CATS[0]||{}).k)}`}
-    ${vs.length||ps.length?`<label class="f">Varianti <span class="muted" style="font-weight:400;font-size:14px">tocca per riempire i dettagli${ps.length?' · tratteggiate: già fatte':''}</span></label><div class="vchips mini">${[...vs.map(v=>({l:vLabel(v),h:`<button type="button" class="vchip" data-m="var" data-v="v:${v.id}">${esc(vLabel(v))}</button>`})),...ps.map(x=>({l:vLabel(x),h:`<button type="button" class="vchip past" data-m="var" data-v="p:${x.id}" title="Fatto il ${pd(x.date).getDate()} ${MMs[pd(x.date).getMonth()]}">${esc(vLabel(x))}</button>`}))].sort((a,b)=>a.l.length-b.l.length||a.l.localeCompare(b.l,'it',{numeric:true})).map(o=>o.h).join('')}</div>`:''}
+    ${vs.length||ps.length?`<label class="f">Varianti <span class="muted" style="font-weight:400;font-size:14px">tocca per riempire i dettagli</span></label><div class="vchips mini">${[...vs.map(v=>({l:vLabel(v),h:`<button type="button" class="vchip" data-m="var" data-v="v:${v.id}">${esc(vLabel(v))}</button>`})),...ps.map(x=>({l:vLabel(x),h:`<button type="button" class="vchip past" data-m="var" data-v="p:${x.id}" title="Fatto il ${pd(x.date).getDate()} ${MMs[pd(x.date).getMonth()]}">${esc(vLabel(x))}</button>`}))].sort((a,b)=>a.l.length-b.l.length||a.l.localeCompare(b.l,'it',{numeric:true})).map(o=>o.h).join('')}</div>`:''}
     <div class="f3"><div><label for="fkm">Distanza</label><input id="fkm" value="${esc(st.km)}"></div><div><label for="ftm">Tempo</label><input id="ftm" value="${esc(st.tm)}"></div><div><label for="frt">Ritmo</label><input id="frt" value="${esc(st.rt)}"></div></div>
     <label class="f" for="fs">Struttura</label><textarea id="fs" rows="2" style="min-height:66px">${esc(st.s)}</textarea>
-    <label class="f">Giorno</label><div class="days7">${[0,1,2,3,4,5,6].map(i=>{const d=addD(wk(),i);return `<button type="button" class="dbtn" data-m="day" data-d="${d}" aria-pressed="${d===st.nd}"><span>${GGs[i]}</span><b>${pd(d).getDate()}</b></button>`}).join('')}</div>
-    <label class="f" for="fdate" style="font-weight:400;font-size:15px">Oppure un'altra data</label><input type="date" id="fdate" value="${st.nd}">
     <label class="f" for="fes">Com'è andato</label><textarea id="fes" rows="2" style="min-height:66px">${esc(st.es)}</textarea>
     ${w?`<label class="chk" style="margin-top:8px"><input type="checkbox" id="tovar"> Salva i dettagli come nuova variante di ${esc(w.n)}</label>`:(e?'':'<label class="chk" style="margin-top:8px"><input type="checkbox" id="tolib"> Aggiungi anche alla libreria</label>')}
-    <div class="row" style="margin-top:16px">${e?'<button class="btn small" data-m="dup">Salva una copia</button>':''}<button class="btn small" data-m="chw">Cambia allenamento</button>${e?'<button class="btn small danger" data-m="del">Elimina</button>':''}</div><div class="actions stick"><button class="btn pri" data-m="save">Salva</button><button class="btn" data-m="close">Annulla</button></div>`};
+    <div class="row" style="margin-top:16px"><button class="btn small" data-m="chw">Cambia allenamento</button>${e?'<button class="btn small danger" data-m="del">Elimina</button>':''}</div><div class="actions stick"><button class="btn pri" data-m="save">Salva</button><button class="btn" data-m="close">Annulla</button></div>`};
   const re=top=>{const s=sheet.scrollTop;sheet.innerHTML=mode==='pick'?pickBody():formBody();sheet.scrollTop=top?0:s;if(mode==='pick'){const i=sheet.querySelector('#ls');if(i&&!TOUCH)i.focus()}};
   const read=()=>{const w=st.w&&Wk(st.w);const nv={w:w?w.id:'',t:w?w.n:st.t.trim(),c:w?w.c:(st.c||'')};['km','tm','rt','s','es'].forEach(k=>{const v=String(st[k]||'').trim();if(v)nv[k]=v});return nv};
-  const markDay=()=>sheet.querySelectorAll('.dbtn').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.d===st.nd)));
   openM(mode==='pick'?pickBody():formBody(),{
     ...pickHandlers(st,id=>{st.w=id;mode='form';re(true)}),
     manual:()=>{st.w='';mode='form';re(true);sheet.querySelector('#ft')?.focus()},
     back:()=>{mode='form';re(true)},
     chw:()=>{sync();mode='pick';st.pc='';re(true)},
     input:ev=>{if(ev.target.id==='ls')pickFilter(st)},
-    change:ev=>{if(ev.target.id==='fdate'&&ev.target.value){st.nd=ev.target.value;markDay()}},
-    day:b=>{st.nd=b.dataset.d;sheet.querySelector('#fdate').value=st.nd;markDay()},
     var:b=>{sync();const[t,id]=b.dataset.v.split(':');const src=t==='v'?(D.vars||[]).find(v=>v.id===id):D.entries.find(x=>x.id===id);if(!src)return;st.s=src.s||'';['km','tm','rt'].forEach(k=>{if(src[k])st[k]=src[k]});re()},
     save:()=>{sync();if(!st.w&&!need('ft'))return;const nv=read(),tovar=sheet.querySelector('#tovar')?.checked&&DF.some(k=>nv[k]),tolib=sheet.querySelector('#tolib')?.checked,nd=st.nd,newId=uid(),vid='v'+uid(),lid='w'+uid(),own=stamp();closeM();
       mut(()=>{let y=e&&D.entries.find(z=>z.id===e.id);
@@ -537,7 +532,6 @@ function mEntry(o){
         else if(!e&&!D.entries.some(z=>z.id===newId)){y={id:newId,g,date:nd,...nv};D.entries.push(y)}
         if(tovar&&nv.w&&!D.vars.some(v=>v.id===vid)){const v={id:vid,w:nv.w,...own};DF.forEach(k=>{if(nv[k])v[k]=nv[k]});D.vars.push(v)}
         if(tolib&&y&&!nv.w&&!Wk(lid)){D.workouts.push({id:lid,n:nv.t,c:nv.c,d:'',...own});y.w=lid}})},
-    dup:()=>{sync();if(!st.w&&!need('ft'))return;const nv=read(),nd=st.nd,newId=uid();delete nv.es;closeM();mut(()=>{if(!D.entries.some(z=>z.id===newId))D.entries.push({id:newId,g,date:nd,...nv})})},
     del:b=>twoStep(b,()=>{closeM();mut(()=>{D.entries=D.entries.filter(x=>x.id!==e.id)})},'Tocca di nuovo per eliminare')
   });
   if(mode==='pick'){const i=sheet.querySelector('#ls');if(i&&!TOUCH)i.focus()}}
