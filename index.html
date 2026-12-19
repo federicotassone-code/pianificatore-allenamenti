@@ -277,7 +277,7 @@ body.dragging .trash{display:flex}
 <script>
 {
 const KEY='pianificatore-allenamenti-2',KEY_OLD='pianificatore-allenamenti-1',KEY_UI='pianificatore-allenamenti-ui-2';
-const APP_VERSION='4.0.7';
+const APP_VERSION='4.0.8';
 const CFG=window.GA_CONFIG||{};
 const API=String(CFG.apiUrl||'').trim();
 const REMOTE=!!API;
@@ -515,10 +515,10 @@ function mEntry(o){
   const sync=()=>{if(mode!=='form')return;['km','tm','rt','s','es'].forEach(k=>{const f=sheet.querySelector('#f'+k);if(f)st[k]=f.value});const t=sheet.querySelector('#ft');if(t)st.t=t.value;const c=sheet.querySelector('#fc');if(c)st.c=c.value};
   /* varianti della libreria e strutture già fatte in passato da questa squadra */
   /* volte precedenti di questo allenamento nello stesso gruppo, dalla più recente */
-  const hist=()=>{const tl=String(st.t||'').trim().toLowerCase();return D.entries.filter(x=>x.g===g&&x.date<st.nd&&(!e||x.id!==e.id)&&(st.w?x.w===st.w:(!x.w&&tl&&String(x.t||'').trim().toLowerCase()===tl))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0)};
+  const hist=()=>{const tl=String(st.t||'').trim().toLowerCase();return D.entries.filter(x=>x.g===g&&x.date<st.nd&&(!e||x.id!==e.id)&&String(x.es||'').trim()&&(st.w?x.w===st.w:(!x.w&&tl&&String(x.t||'').trim().toLowerCase()===tl))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0)};
   let histAll=false;
   const histH=()=>{const hs=hist();if(!hs.length)return '';const dd=x=>pd(x.date).getDate()+' '+MMs[pd(x.date).getMonth()];const rows=(histAll?hs.slice(0,30):hs.slice(0,3));
-    return `<div class="hist"><p class="hh">Fatto ${hs.length===1?'1 volta':hs.length+' volte'} da ${esc(gr.n)} · l'ultima il ${dd(hs[0])}</p>${rows.map(x=>{const det=vLabel(x);return `<button type="button" class="hrow" data-m="var" data-v="p:${x.id}"${det?'':' disabled'}><b>${dd(x)}</b> ${det?esc(det):'<span class="muted">senza dettagli</span>'}${x.es?` <i>— ${esc(x.es)}</i>`:''}</button>`}).join('')}${hs.length>3?`<button type="button" class="hmore" data-m="hmore">${histAll?'mostra meno':'mostra altre '+(Math.min(hs.length,30)-3)}</button>`:''}</div>`};
+    return `<div class="hist"><p class="hh">Com'è andato le volte precedenti · ${esc(gr.n)}</p>${rows.map(x=>{const det=vLabel(x);return `<button type="button" class="hrow" data-m="var" data-v="p:${x.id}"${det?'':' disabled'}><b>${dd(x)}</b> ${det?esc(det):''}${x.es?` <i>— ${esc(x.es)}</i>`:''}</button>`}).join('')}${hs.length>3?`<button type="button" class="hmore" data-m="hmore">${histAll?'mostra meno':'mostra altre '+(Math.min(hs.length,30)-3)}</button>`:''}</div>`};
   const pickBody=()=>`<h2>${e?'Cambia allenamento':'Aggiungi allenamento'}</h2><p class="muted" style="margin:0 0 6px">${esc(gr.n)} · ${dayTxt()}</p>${pickH(true)}<div class="actions">${e?'<button class="btn" data-m="back">Indietro</button>':''}<button class="btn" data-m="close">Annulla</button></div>`;
   const formBody=()=>{const w=st.w&&Wk(st.w),k=catOf(w?w.c:st.c),vs=w?varsOf(w.id):[];
     return `<h2>${w?esc(w.n):(e?'Modifica allenamento':'Nuovo allenamento')}</h2><p class="muted" style="margin:0">${w?`${catDot(w.c)} ${esc(k.l)} · `:''}${esc(gr.n)} · ${dayTxt()}</p>${w&&w.d?`<p class="note" style="margin:6px 0 0">${esc(w.d)}</p>`:''}${histH()}
